@@ -37,12 +37,7 @@ html.tn-widgets .tn-stage {
 	position: static !important;
 }
 
-/* Tern's own widgets (cwd, git, size, meters) are hidden; only this plugin's rows stay. */
-#widgetbar .wg-row > :not(.wg:has(> .wg-seg[data-plugin='chats'])) {
-	display: none !important;
-}
-
-#widgetbar .wg:has(> .wg-seg[data-plugin='chats']) {
+#widgetbar .wg-row > .wg {
 	display: flex !important;
 	flex-direction: column;
 	align-items: stretch;
@@ -66,11 +61,11 @@ html.tn-widgets .tn-stage {
 
 /* Tern treats a widget as one button (press, hover and open-card styles on the whole widget);
    in the sidebar only the row under the pointer reacts. */
-#widgetbar .wg:has(> .wg-seg[data-plugin='chats']),
-#widgetbar .wg:has(> .wg-seg[data-plugin='chats']):hover,
-#widgetbar .wg:has(> .wg-seg[data-plugin='chats']):active,
-#widgetbar .wg:has(> .wg-seg[data-plugin='chats']):focus,
-#widgetbar .wg:has(> .wg-seg[data-plugin='chats']):focus-visible {
+#widgetbar .wg-row > .wg,
+#widgetbar .wg-row > .wg:hover,
+#widgetbar .wg-row > .wg:active,
+#widgetbar .wg-row > .wg:focus,
+#widgetbar .wg-row > .wg:focus-visible {
 	transform: none !important;
 	filter: none !important;
 	opacity: 1 !important;
@@ -81,8 +76,8 @@ html.tn-widgets .tn-stage {
 	animation: none !important;
 }
 
-#widgetbar .wg:has(> .wg-seg[data-plugin='chats'])::before,
-#widgetbar .wg:has(> .wg-seg[data-plugin='chats'])::after {
+#widgetbar .wg-row > .wg::before,
+#widgetbar .wg-row > .wg::after {
 	display: none !important;
 }
 
@@ -331,7 +326,7 @@ html.tn-widgets .tn-stage {
 
 /* Shortcut legend at the bottom: the list fills the column so the legend can sit last. */
 #widgetbar > .wg-row,
-#widgetbar .wg:has(> .wg-seg[data-plugin='chats']) {
+#widgetbar .wg-row > .wg {
 	flex: 1 1 auto;
 	min-height: 100%;
 }
@@ -365,7 +360,7 @@ html.tn-widgets .tn-stage {
 }
 
 #widgetbar .wg-seg[data-plugin='chats']:is([data-tone^='keys']):hover,
-#widgetbar .wg-seg[data-plugin='chats']:is([data-tone^='keys']):has(+ [data-tone='kbd']:hover) {
+#widgetbar .wg-seg[data-plugin='chats']:is([data-tone^='keys']):hover {
 	color: var(--t1);
 	background: transparent !important;
 }

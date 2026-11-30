@@ -80,7 +80,7 @@ local segments: { any } = {}
 local focused_slot: number? = nil
 local last_state: { [string]: string } = {} -- "<host>/<pane>" -> state at the last refresh
 local unread: { [string]: boolean } = tern.kv.get("unread") or {} -- finished, not opened since
-local tabs_css = "" -- the installed "tabs" sheet; reinstalling restyles the whole window
+local tabs_css = "-" -- the "tabs" sheet as installed ("-": clear what an older version left)
 local segments_sig = "" -- what the sidebar last drew; unchanged rebuilds skip the redraw
 
 -- Recent (closed) sessions per host, from `omp-recent` (in this folder) run on that machine.
@@ -391,7 +391,8 @@ function rebuild(cx)
 		end
 		-- Fork tree: orders nodes ({id, parent}) so each sits under its nearest *shown* ancestor,
 		-- with its depth. A deleted or hidden ancestor is skipped, so the tree rebalances itself:
-		-- delete a parent and its forks move up a level.
+		-- delete a parent and its forks move up a level. A node with no shown ancestor may name
+		-- another node to sit under (`under`: a chat in the same tab as it).
 		local function tree(nodes): { { node: any, depth: number } }
 			local shown = {}
 			for _, x in nodes do
@@ -410,7 +411,7 @@ function rebuild(cx)
 			end
 			local kids, roots = {}, {}
 			for _, x in nodes do
-				local p = up(x)
+				local p = up(x) or x.under
 				if p and p ~= x then
 					kids[p] = kids[p] or {}
 					table.insert(kids[p], x)
@@ -521,7 +522,7 @@ function rebuild(cx)
 				titles[k] = seen
 				titles_changed = true
 			end
-			local label = names[k] or titles[k] or base(a.cwd)
+			local label = names[k] or titles[k] or "New chat"
 			local on = a.pane == focused
 			if on then
 				focused_slot = n
@@ -585,9 +586,28 @@ function rebuild(cx)
 			table.insert(entries, {
 				seg = seg, id = session and session.id, parent = session and session.parent or fork_of[a.pane],
 				label = label, sub = sub, tone = (on and "on-" or ""), state = state,
+				tab = info and info.tab, msg = oneline(a.last_message, 200),
+				rank = (state == "working" and 2 or 0) + ((names[k] or titles[k]) and 1 or 0),
 				panes = info and info.tab and tab_panes[info.tab] and #tab_panes[info.tab] or 1,
 			})
 			chat_slots[n].menu = menu_chip({ host = h.id, item = session, chat = n, sure = sure })
+		end
+		-- Chats sharing a tab: the working one, else a titled one, else the first, is the tab's row
+		-- with "⧉ N"; the others sit under it as "same tab", unless they are forks under their parent.
+		local main_of = {}
+		for _, e in entries do
+			if e.tab then
+				local m = main_of[e.tab]
+				if not m or e.rank > m.rank then
+					main_of[e.tab] = e
+				end
+			end
+		end
+		for _, e in entries do
+			local m = e.tab and main_of[e.tab]
+			if m and m ~= e then
+				e.under, e.mate = m, true
+			end
 		end
 		-- Open chats as a tree: forks under the chat they came from.
 		for j = #segs, first_open, -1 do
@@ -611,7 +631,11 @@ function rebuild(cx)
 			local lvl = d > 0 and ("f" .. d .. (row.last and "L" or "") .. "-") or ""
 			local room = w - 44 - 16 * d
 			local cut = math.floor(room / 7.4)
-			local name = e.panes > 1 and (oneline(e.label, cut - 4) .. "  ⧉ " .. e.panes) or oneline(e.label, cut)
+			local name = (e.panes > 1 and not e.mate) and (oneline(e.label, cut - 4) .. "  ⧉ " .. e.panes) or oneline(e.label, cut)
+			if e.mate then
+				local what = e.msg ~= "" and e.msg or (e.state == "working" and "working" or "ready")
+				sub = (p and (hl .. "  ·  ") or "") .. "same tab  ·  " .. what
+			end
 			e.seg.text = name .. "\n" .. oneline(sub, math.floor(room / 6.4))
 			e.seg.tone = e.tone .. lvl .. e.state
 			table.insert(into, e.seg)
@@ -769,30 +793,11 @@ function rebuild(cx)
 			table.insert(segs, { text = "⌃⌘[", tone = "kbd-l", command = "plugin.chats.narrower" })
 		end
 	end
-	-- Hovering a chat lights its tab, and hovering a tab lights its chats, as hovering them would.
-	-- A row's title attribute is its command.
-	local tab_pos = {}
-	for _, t in cx.session:tabs() do
-		tab_pos[t.id] = t.position
-	end
-	local tabs_lit, chats_lit = {}, {}
-	for i, slot in chat_slots do
-		local info = slot.current and cx.session:pane(slot.pane)
-		local p = info and info.tab and tab_pos[info.tab]
-		if p then
-			local chat = string.format("#widgetbar .wg-seg[title='plugin.chats.go%d']", i)
-			local tab = string.format("#tabbar .tb-tabs > .tt:nth-child(%d)", p)
-			table.insert(tabs_lit, string.format("html:has(%s:hover) %s", chat, tab))
-			table.insert(chats_lit, string.format("html:has(%s:hover) %s", tab, chat))
-		end
-	end
-	local css = #tabs_lit > 0 and (
-		table.concat(tabs_lit, ",\n") .. " { color: var(--t1); background-color: var(--l1); }\n"
-		.. table.concat(chats_lit, ",\n") .. " { background: rgba(255, 255, 255, 0.045) !important; }"
-	) or ""
-	if css ~= tabs_css then
-		tabs_css = css
-		tern.css("tabs", css)
+	-- (No hover link between sidebar rows and tabs: it needed `html:has(… :hover)` rules, and with
+	-- those every pointer move restyled the whole window, up to ~10k elements a frame.)
+	if tabs_css ~= "" then
+		tabs_css = ""
+		tern.css("tabs", "")
 	end
 	-- Redraw only on change: a redraw restyles every pane's status line (heavy :has() rules).
 	local parts = table.create(#segs)

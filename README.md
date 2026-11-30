@@ -24,6 +24,9 @@ Tabs without a chat are listed too, one line each: a terminal by its folder and 
 runs (amber while it runs, hollow when the shell waits), other panes by title. "⧉ 2" on a row means
 its tab holds 2 panes, for example a chat with a document beside it.
 
+Several chats in one tab show as one group: the working chat (else a titled one) is the tab's row
+with "⧉ N", and the others sit under it as "same tab". A chat with no title yet says "New chat".
+
 The sidebar is for desktop windows. In the Tern iOS app the plugin does nothing, so the phone keeps
 its full screen.
 
