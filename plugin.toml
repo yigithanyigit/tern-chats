@@ -1,7 +1,7 @@
 schema = 1
 id = "chats"
 name = "Chats"
-version = "0.15.1"
+version = "0.15.2"
 description = "Left sidebar with every omp chat on every attached host; click to jump."
 icon = "sparkle"
 window = "window.luau"
