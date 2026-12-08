@@ -473,12 +473,17 @@ function rebuild(cx)
 		-- pane's command line names it (`omp --resume <id>`, `--restore <file>`), which also works
 		-- when Tern runs chats without its session daemon. `--fork <id>` is a new chat under <id>.
 		local claim, fork_of, claimed = {}, {}, {}
+		-- omp-recent reports the host's own pane id. The window numbers a remote pane differently:
+		-- the host's id 0xHHH_LLLLLLLL shows here as 0x<host>_HHH_LLLLLL (observed with Tern 0.9.x).
+		-- Unknown layouts just miss, leaving the title guess below.
+		local remote = h.kind ~= "local"
 		for _, a in list do
 			local info = cx.session:pane(a.pane)
 			local line = info and info.running and info.running.line or ""
 			local flag, id = line:match("%-%-(%a+)[%s=]+%S-(" .. UUID .. ")")
+			local own = remote and ((a.pane // 2 ^ 24) % 2 ^ 20) * 2 ^ 32 + a.pane % 2 ^ 24 or a.pane
 			for _, it in sessions do
-				if it.pane == a.pane or ((flag == "resume" or flag == "restore") and it.id == id) then
+				if it.pane == own or ((flag == "resume" or flag == "restore") and it.id == id) then
 					claim[a.pane] = it
 				end
 			end
